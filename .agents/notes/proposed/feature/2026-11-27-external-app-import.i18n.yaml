@@ -1,5 +1,5 @@
 # Bilingual-pair consistency record (docs/dev/i18n/README.md).
 # After editing either side, update its counterpart and re-record with:
 #   pnpm docs:check-pairing --write .agents/notes/proposed/feature/2026-11-27-external-app-import.md
-2026-11-27-external-app-import.md: 175dd5e242717aad2e1bc0939d65d19692e9ce14
-2026-11-27-external-app-import.zh.md: 1089f903287fb02d6f1bd213a7fc7fec882d3154
+2026-11-27-external-app-import.md: fc65dabb3cd03d16a62480c840fed73d56320138
+2026-11-27-external-app-import.zh.md: f70bf6b45d6dec215b932759fe480b18cc4a0ae8

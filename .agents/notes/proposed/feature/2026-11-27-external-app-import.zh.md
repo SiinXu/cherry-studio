@@ -6,7 +6,7 @@ Status: proposed
 
 ## 问题
 
-从扣子（Coze）、Dify、WorkBuddy、千问办公（QwenWork）、豆包工作、Claude、Codex、Cursor 和 Trae 迁移到 Cherry Studio 的用户，无法带走对话、助手配置、记忆、技能或工作流。设置 → 数据 → 导入目前只支持 ChatGPT 和 Claude（渲染进程 `ImportService`，生成助手和话题）以及 DeepSeek（主进程 `AgentImportService`，生成智能体会话）。
+从扣子（Coze）、Dify、WorkBuddy、千问办公（QwenWork）、豆包工作、Claude、Codex、Cursor、Trae、OpenClaw、Gemini、Grok、Perplexity、同类 AI 客户端（Chatbox、LobeChat/LobeHub、Open WebUI、NextChat）及其他编程智能体（Windsurf、Cline、Qwen Code、Gemini CLI、OpenCode）迁移到 Cherry Studio 的用户，无法带走对话、助手配置、记忆、技能、规则或工作流。设置 → 数据 → 导入目前只支持 ChatGPT 和 Claude（渲染进程 `ImportService`，生成助手和话题）以及 DeepSeek（主进程 `AgentImportService`，生成智能体会话）。
 
 各来源能提供的数据差异很大：
 
@@ -21,6 +21,10 @@ Status: proposed
 | Codex | 会话 `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`（空闲后压缩为 `.jsonl.zst`）、`~/.codex/AGENTS.md`、本地记忆 `~/.codex/memories/` 或 `memories_v2/`（生成的状态，默认关闭）。 | 本地文件 | 未公开，可从开源的记录器代码读出 |
 | Cursor | 官方“Export Transcript”/“Export Chat”菜单按对话导出的 Markdown（含文本和代码块，不含附件，不支持 Cloud Agent 对话）；项目规则 `.cursor/rules/*.mdc`。用户规则同步到账号，没有本地导出。不读取其内部 `state.vscdb` / `store.db`。 | 官方 Markdown 导出；规则文件 | 官方 |
 | Trae | 按会话导出 Markdown；全局规则 `~/.trae-cn/user_rules`（国际版为 `~/.trae/user_rules`），项目规则 `.trae/rules/`。智能体数据库使用 SQLCipher 加密，不读取。 | 官方 Markdown 导出；规则文件 | 官方 |
+| 同类 AI 客户端（Chatbox、LobeChat/LobeHub、Open WebUI、NextChat） | 官方备份/导出 JSON 或 ZIP：对话、助手/面具、模型名、标签（Open WebUI）及全局设置。绝不导入备份中的 API Key。 | 官方 设置 → 导出 / 数据备份 | 官方 |
+| Gemini、Grok、Perplexity | Gemini：Google Takeout `Gemini`（Gems）+ `My Activity → Gemini Apps`（`MyActivity.json`）。Grok：官方 Data Controls ZIP（`prod-grok-backend.json`）。Perplexity：官方单会话 Markdown 导出。 | 官方账号/会话导出 | 官方（Grok 结构未公开） |
+| OpenClaw | 官方文档写明的工作区纯文本（`SOUL.md`、`USER.md`、`IDENTITY.md`、`AGENTS.md`、`MEMORY.md`、`memory/*.md`）及共享技能（`~/.openclaw/skills`）。不读取其运行态 SQLite 数据库。 | 用户选择的工作区文件 | 官方文档写明 |
+| 编程智能体规则（Windsurf、Cline、Qwen Code、Gemini CLI、OpenCode） | 官方文档写明的纯文本规则与命令（`.windsurfrules`、`.clinerules/`、`.cline/rules/`、`~/.qwen/rules/`、`GEMINI.md` 及各自命令目录）。 | 用户选择的规则/命令文件 | 官方文档写明 |
 
 `~/.claude/skills`、`~/.codex/skills` 和 `~/.cursor/skills` 下的技能已能通过 Cherry 的系统技能发现（`systemSkillSources.ts`）导入；本 Spec 直接复用。
 
@@ -54,7 +58,10 @@ Cherry 的全局数据层包含 6 类目标：`agent_global_skill`（全局技�
 | Claude Code 和 Codex 会话 | 导入为来源智能体（或内置 Cherry Assistant）下的智能体会话，工具调用和结果保留为已完成的历史 |
 | Claude Code 子智能体（`~/.claude/agents/*.md`） | 在来源分组下每个对应一个助手：frontmatter 的 `name` / `description`，正文作为提示词；工具和模型字段列为依赖 |
 | Cursor 和 Trae 的 Markdown 导出 | 在来源分组下新建助手，每个源会话对应一个话题 |
-| Cursor 和 Trae 的按需触发规则（按描述、文件匹配或手动提及） | 在 `agent_global_skill` 中生成默认禁用的全局技能 |
+| Cursor、Trae、Windsurf、Cline、Qwen Code、Gemini CLI 和 OpenCode 规则 | 始终生效的规则写入全局 `prompt`（`visibility = 'global'`）；按需触发的规则（描述、路径匹配或手动提及）作为默认禁用的全局技能安装到 `agent_global_skill` |
+| 同类 AI 客户端备份（Chatbox、LobeChat/LobeHub、Open WebUI、NextChat） | 助手/面具 → `assistant`（按来源归组），对话 → `topic` + `message`，Open WebUI 标签 → `tagging`；剔除所有 API Key 和令牌 |
+| Gemini Takeout、Grok 导出、Perplexity Markdown | Gemini Gems → `assistant`，Gemini `MyActivity.json` / Grok `prod-grok-backend.json` / Perplexity Markdown → 来源助手下的 `topic` + `message` |
+| OpenClaw 工作区（`SOUL.md`、`USER.md`、`IDENTITY.md`、`AGENTS.md`、`MEMORY.md`、`memory/*.md`、`skills/`） | 追加到内置 Cherry Assistant 的 `SOUL.md` / `USER.md` / `memory/FACT.md`（支持可选同步全局 MCP Memory），`AGENTS.md` / `IDENTITY.md` 写入全局 `prompt` / 指令，技能经 `SkillService` / `systemSkillSources.ts` 安装 |
 
 ### 工作流转技能
 
@@ -79,8 +86,9 @@ Cherry 没有工作流引擎，因此工作流转为技能：由模型使用已�
 ### 交付顺序
 
 1. 官方格式，因扣子套餐下线优先做扣子：扣子 CSV 日志、工作流压缩包和智能体配置；Dify DSL（助手和工作流转技能）；豆包工作 CLI JSON。
-2. Claude 和编程工具：claude.ai 的记忆和项目、Claude Code、Codex、Cursor 和 Trae 的 Markdown 导出及规则。
-3. 千问办公的会话导出和记忆备份；WorkBuddy 和千问办公的记忆和技能。
+2. 同类 AI 客户端与主流网页 AI：Chatbox、LobeChat/LobeHub、Open WebUI、NextChat；Gemini Takeout、Grok、Perplexity；ChatGPT 和 `claude.ai` 导出扩展。
+3. 智能体工具与编程规则：OpenClaw 工作区；Claude Code、Codex、Cursor、Trae、Windsurf、Cline、Qwen Code、Gemini CLI、OpenCode（会话、记忆、规则、斜杠命令、MCP 与端点骨架）。
+4. 千问办公的会话导出和记忆备份；WorkBuddy 和千问办公的记忆和技能。
 
 每一步都是链接本 Spec 的堆叠实现 PR。测试样本为合成或脱敏数据；用户的私有导出数据不得进入仓库或 PR 附件。
 
@@ -117,6 +125,10 @@ Cherry 没有工作流引擎，因此工作流转为技能：由模型使用已�
 - AC18 — 自定义斜杠命令（`~/.claude/commands/*.md`、`~/.codex/prompts/*.md`、`.cursor/commands/*.md`、`~/.gemini/commands/*.toml`、`~/.qwen/commands/*.md`、`~/.opencode/commands/*.md`）导入为全局 `prompt` 或默认禁用的全局技能 (verification: unit)
 - AC19 — `claude.ai` 的 `artifacts/` 导入为 `artifact` / `note`，`routines.json` 导入为默认关闭的 `job_schedule`（`enabled = false`）；ChatGPT 导入支持分片 `conversations-*.json` 归档，将 `dalle/` 图片导入托管文件存储，并导入 `user.json` 中的自定义指令 (verification: unit)
 - AC20 — Codex 和 Claude Code 的自定义模型端点配置导入为 `user_provider` / `user_model` 骨架，只保留端点地址和模型名，绝不导入 API Key 或令牌 (verification: unit)
+- AC21 — Chatbox、LobeChat/LobeHub、Open WebUI 和 NextChat 的官方导出导入助手/面具、话题、消息和 Open WebUI 标签，同时剔除任何 API Key 或令牌 (verification: unit)
+- AC22 — Gemini Takeout 将 Gems 导入为助手、`MyActivity.json` 导入为话题；Grok `prod-grok-backend.json` 和 Perplexity Markdown 导出导入为来源助手下的话题 (verification: unit)
+- AC23 — OpenClaw 工作区 Markdown 文件追加到内置 Cherry Assistant 的记忆文件（及可选同步到全局 MCP Memory），技能经 `SkillService` 安装，不打开 OpenClaw 的运行态 SQLite 数据库 (verification: unit)
+- AC24 — Windsurf、Cline、Qwen Code、Gemini CLI 和 OpenCode 的文档化规则分别导入为全局 `prompt`（始终生效）或默认禁用的全局技能（按需触发） (verification: unit)
 
 ## 风险
 

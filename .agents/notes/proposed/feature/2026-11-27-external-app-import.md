@@ -6,7 +6,7 @@ English | [中文](2026-11-27-external-app-import.zh.md)
 
 ## Problem
 
-Users moving to Cherry Studio from Coze, Dify, WorkBuddy, QwenWork (千问办公), Doubao Work (豆包工作), Claude, Codex, Cursor, and Trae cannot bring their conversations, assistant setup, memory, skills, or workflows with them. Settings → Data → Import supports only ChatGPT and Claude (renderer `ImportService`, assistant + topics) and DeepSeek (main-process `AgentImportService`, Agent sessions).
+Users moving to Cherry Studio from Coze, Dify, WorkBuddy, QwenWork (千问办公), Doubao Work (豆包工作), Claude, Codex, Cursor, Trae, OpenClaw, Gemini, Grok, Perplexity, AI clients (Chatbox, LobeChat/LobeHub, Open WebUI, NextChat), and other coding agents (Windsurf, Cline, Qwen Code, Gemini CLI, OpenCode) cannot bring their conversations, assistant setup, memory, skills, rules, or workflows with them. Settings → Data → Import supports only ChatGPT and Claude (renderer `ImportService`, assistant + topics) and DeepSeek (main-process `AgentImportService`, Agent sessions).
 
 The sources expose very different data:
 
@@ -21,6 +21,10 @@ The sources expose very different data:
 | Codex | Sessions `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (`.jsonl.zst` once idle), `~/.codex/AGENTS.md`, local memories `~/.codex/memories/` or `memories_v2/` (generated state, off by default). | Local files | Undocumented, readable from the open-source recorder |
 | Cursor | Per-chat Markdown from the official “Export Transcript” / “Export Chat” menu (text and code blocks; no attachments; Cloud Agent chats excluded); project rules `.cursor/rules/*.mdc`. User rules sync to the account with no local export. Its internal `state.vscdb` / `store.db` are not read. | Official Markdown export; rule files | Official |
 | Trae | Per-session Markdown export; global rules `~/.trae-cn/user_rules` (`~/.trae/user_rules` for the international build), project rules `.trae/rules/`. The agent database is SQLCipher-encrypted and is not read. | Official Markdown export; rule files | Official |
+| AI clients (Chatbox, LobeChat/LobeHub, Open WebUI, NextChat) | Official backup/export JSON or ZIP: chats, assistants/masks, model names, tags (Open WebUI), and global settings. API keys in backups are never imported. | Official Settings → Export / Data Backup | Official |
+| Gemini, Grok, Perplexity | Gemini: Google Takeout `Gemini` (Gems) + `My Activity → Gemini Apps` (`MyActivity.json`). Grok: official Data Controls ZIP (`prod-grok-backend.json`). Perplexity: per-thread official Markdown export. | Official account / thread export | Official (Grok schema undocumented) |
+| OpenClaw | Documented workspace Markdown files (`SOUL.md`, `USER.md`, `IDENTITY.md`, `AGENTS.md`, `MEMORY.md`, `memory/*.md`) and shared skills (`~/.openclaw/skills`). Its runtime SQLite database is not read. | User-selected workspace files | Documented |
+| Coding agent rules (Windsurf, Cline, Qwen Code, Gemini CLI, OpenCode) | Documented plain-text rules and commands (`.windsurfrules`, `.clinerules/`, `.cline/rules/`, `~/.qwen/rules/`, `GEMINI.md`, plus command directories). | User-selected rule/command files | Documented |
 
 Skills under `~/.claude/skills`, `~/.codex/skills`, and `~/.cursor/skills` are already importable through Cherry's system skill discovery (`systemSkillSources.ts`); this Spec reuses it.
 
@@ -54,7 +58,10 @@ Cherry's global data layer has six targets: `agent_global_skill` (global skills)
 | Claude Code and Codex sessions | Agent sessions under a source Agent (or the built-in Cherry Assistant), keeping tool calls and results as completed history |
 | Claude Code subagents (`~/.claude/agents/*.md`) | One assistant each in a source `group`: frontmatter `name` / `description`, body as prompt; tool and model fields listed as requirements |
 | Cursor and Trae Markdown exports | New assistant in a source `group` with one topic per source conversation |
-| Cursor and Trae conditional rules (description, glob, or manual mention) | Disabled global skills in `agent_global_skill` |
+| Cursor, Trae, Windsurf, Cline, Qwen Code, Gemini CLI, and OpenCode rules | Always-apply rules become global `prompt` entries (`visibility = 'global'`); conditional rules (description, glob/paths, or manual mention) install as disabled global skills in `agent_global_skill` |
+| AI client backups (Chatbox, LobeChat/LobeHub, Open WebUI, NextChat) | Assistants/masks → `assistant` (in a source `group`), chats → `topic` + `message`, Open WebUI tags → `tagging`; API keys and tokens are stripped |
+| Gemini Takeout, Grok export, Perplexity Markdown | Gemini Gems → `assistant`, Gemini `MyActivity.json` / Grok `prod-grok-backend.json` / Perplexity Markdown → `topic` + `message` under a source `assistant` |
+| OpenClaw workspace (`SOUL.md`, `USER.md`, `IDENTITY.md`, `AGENTS.md`, `MEMORY.md`, `memory/*.md`, `skills/`) | Appended to the built-in Cherry Assistant's `SOUL.md` / `USER.md` / `memory/FACT.md` (with opt-in sync to global MCP Memory), `AGENTS.md` / `IDENTITY.md` to global `prompt` / instructions, and skills via `SkillService` / `systemSkillSources.ts` |
 
 ### Workflow to skill
 
@@ -79,8 +86,9 @@ Secrets and credentials (Dify secret variables, Coze HTTP auth) are never writte
 ### Delivery order
 
 1. Official formats, Coze first because of its plan shutdown: Coze CSV logs, workflow zip, and agent configuration; Dify DSL (assistant and workflow-to-skill); Doubao Work CLI JSON.
-2. Claude and coding tools: claude.ai memory and projects, Claude Code, Codex, Cursor and Trae Markdown exports and rules.
-3. QwenWork session export and memory backup; WorkBuddy and QwenWork memory and skills.
+2. AI clients and mainstream web AI: Chatbox, LobeChat/LobeHub, Open WebUI, NextChat; Gemini Takeout, Grok, Perplexity; ChatGPT and `claude.ai` export extensions.
+3. Agent tools and coding rules: OpenClaw workspace; Claude Code, Codex, Cursor, Trae, Windsurf, Cline, Qwen Code, Gemini CLI, OpenCode (sessions, memory, rules, slash commands, MCP and endpoint skeletons).
+4. QwenWork session export and memory backup; WorkBuddy and QwenWork memory and skills.
 
 Each step is a stacked implementation PR that links this Spec. Fixtures are synthetic or redacted; private user exports never enter the repository or PR attachments.
 
@@ -117,6 +125,10 @@ Each step is a stacked implementation PR that links this Spec. Fixtures are synt
 - AC18 — Custom slash commands (`~/.claude/commands/*.md`, `~/.codex/prompts/*.md`, `.cursor/commands/*.md`, `~/.gemini/commands/*.toml`, `~/.qwen/commands/*.md`, `~/.opencode/commands/*.md`) import as global `prompt` entries or disabled global skills (verification: unit)
 - AC19 — `claude.ai` `artifacts/` import into `artifact` / `note` and `routines.json` imports into `job_schedule` (`enabled = false`); ChatGPT imports accept split `conversations-*.json` archives, import `dalle/` images into managed file storage, and import `user.json` custom instructions (verification: unit)
 - AC20 — Custom model endpoint configs from Codex and Claude Code create `user_provider` / `user_model` skeletons with endpoint URL and model names only, never importing API keys or tokens (verification: unit)
+- AC21 — Official exports from Chatbox, LobeChat/LobeHub, Open WebUI, and NextChat import assistants/masks, topics, messages, and Open WebUI tags while stripping any API keys or tokens (verification: unit)
+- AC22 — Gemini Takeout imports Gems as assistants and `MyActivity.json` as topics; Grok `prod-grok-backend.json` and Perplexity Markdown exports import as topics under a source assistant (verification: unit)
+- AC23 — OpenClaw workspace Markdown files append to the built-in Cherry Assistant's memory files (and optionally global MCP Memory) and install skills via `SkillService`, without opening OpenClaw's runtime SQLite database (verification: unit)
+- AC24 — Documented rules from Windsurf, Cline, Qwen Code, Gemini CLI, and OpenCode import as global `prompt` entries (always-apply) or disabled global skills (conditional) (verification: unit)
 
 ## Risks
 
