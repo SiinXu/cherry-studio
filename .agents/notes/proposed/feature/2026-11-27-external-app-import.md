@@ -32,22 +32,26 @@ Coze is also being wound down for many paying users: enterprise plans stop new s
 
 ### Entry and scope
 
-Settings → Data → Import gets one entry per source. Each entry asks for the official export file, or for local sources offers the detected default data directory with a picker to override it. The importer shows a preview (conversations, messages, assistants/agents, memory files, skills, workflows, warnings) and writes nothing until the user confirms. Every import creates new Cherry objects; it never appends to or overwrites existing assistants, agents, sessions, memory, or skills.
+Settings → Data → Import gets one entry per source. Each entry asks for the official export file, or for local sources offers the detected default data directory with a picker to override it. The importer shows a preview (conversations, messages, assistants/agents, global prompts, memory additions, skills, MCP servers, knowledge bases, workflows, warnings) and writes nothing until the user confirms. Imports never overwrite existing assistants, agents, sessions, prompts, MCP servers, memory, or skills: new entities are created with source groups or suffixes on conflict, and global memory files are appended only after the user previews the diff.
 
-| Source data | Cherry target |
+Cherry's global data layer has six targets: `agent_global_skill` (global skills), `prompt` (`visibility = 'global'`), `mcp_server` (global MCP configs), `assistant` / `agent` (including the built-in default Cherry Assistant), `knowledge_base`, and two memory stores — per-agent files (`SOUL.md`, `USER.md`, `memory/FACT.md`, `memory/JOURNAL.jsonl`) plus the global MCP Memory graph (`config/memory.json`). Because Cherry has no single memory table shared by assistants and agents, global user memories append into the built-in Cherry Assistant's memory files and optionally sync into the global MCP Memory graph so assistants can also query them.
+
+| Source data | Cherry global target |
 |---|---|
-| Coze CSV logs, Doubao Work JSON | New assistant with one topic per source conversation (renderer `ImportService` + `ConversationImporter`) |
-| Coze agent configuration (`GET /v1/bots/:bot_id`, published or draft) | New assistant: `prompt` ← `prompt_info.prompt`, opening statement and suggested questions from `onboarding_info` kept in the prompt as reference, name/description/icon from the bot; plugins, workflows, and knowledge bases listed as requirements in the preview |
-| Dify `chat` / `agent-chat` / `completion` DSL | New assistant: `prompt` ← `pre_prompt`, `settings` ← supported `completion_params`, description and emoji from `app`; opening statement and suggested questions kept in the prompt as reference |
+| Coze CSV logs, Doubao Work JSON | New assistant (in a source `group`) with one topic per source conversation (renderer `ImportService` + `ConversationImporter`) |
+| Coze agent configuration (`GET /v1/bots/:bot_id`, published or draft) | New assistant in a source `group`: `prompt` ← `prompt_info.prompt`, opening statement and suggested questions from `onboarding_info` kept in the prompt as reference, name/description/icon from the bot; model matched by name against existing `user_model` (no API keys imported); plugins, workflows, and knowledge bases listed as requirements |
+| Dify `chat` / `agent-chat` / `completion` DSL | New assistant in a source `group`: `prompt` ← `pre_prompt`, `settings` ← supported `completion_params`, description and emoji from `app`; opening statement and suggested questions kept in the prompt as reference |
 | QwenWork exported sessions | New Agent session per exported session (main-process `AgentImportService` + its `ConversationImporter`), keeping roles, tool calls, and results as completed history when the export contains them |
-| WorkBuddy and QwenWork memory files | The new Agent's `SOUL.md` / `USER.md` / memory, shown in the preview with source paths; `AGENTS.md` / `IDENTITY.md` go to the Agent's instructions |
-| WorkBuddy and QwenWork `SKILL.md` folders | Installed through `SkillService.installFromDirectory`, so existing skill safety checks and name-conflict handling apply |
-| Dify `workflow` / `advanced-chat` DSL, Coze workflow zip | One generated skill per workflow (see below) |
-| claude.ai `projects.json` and `memories.json` | Extends the existing Claude importer: each project becomes an assistant (`prompt` ← `prompt_template`, project docs listed for knowledge-base re-import); global and project memories become memory on the matching assistant |
-| Claude Code and Codex sessions | New Agent with one Agent session per source session, as for WorkBuddy and QwenWork; `CLAUDE.md` / `AGENTS.md` go to Agent instructions, auto memory and Codex memories to Agent memory |
-| Claude Code subagents | One assistant each: frontmatter `name` / `description`, body as prompt; tool and model fields listed as requirements |
-| Cursor and Trae Markdown exports | New assistant with one topic per source conversation |
-| Cursor and Trae rules | Always-apply rules become the new assistant's prompt; rules applied by description, glob, or manual mention become skills |
+| Global user memory (`claude.ai` `conversations_memory`, WorkBuddy/QwenWork `USER.md` / `SOUL.md` / `MEMORY.md`, Claude Code auto memory, Codex `~/.codex/memories`) | Appended (never overwritten) to the built-in Cherry Assistant's `USER.md` / `SOUL.md` / `memory/FACT.md` by category, with an opt-in sync to the global MCP Memory graph (`config/memory.json`); project-scoped memories stay on their matching assistant or Agent |
+| Global rules and reusable prompts (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, Trae `~/.trae-cn/user_rules`, always-apply Cursor rules) | Global `prompt` entries (`visibility = 'global'`) tagged with source, optionally appended to the built-in Cherry Assistant's instructions |
+| WorkBuddy, QwenWork, Claude Code, Codex, and Cursor `SKILL.md` folders | Global `agent_global_skill` via `SkillService.installFromDirectory` / `systemSkillSources.ts`, installed disabled with name-conflict suffixes |
+| Dify `workflow` / `advanced-chat` DSL, Coze workflow zip | One disabled global skill per workflow in `agent_global_skill` (see below) |
+| External MCP configs (Coze MCP references; Claude Code / Codex / Cursor / Trae MCP config files) | Global `mcp_server` entries (`isActive = false`, `shouldConfig = true`) with transport, URL/command, and args only; all `env` and `headers` secrets are stripped, and single-tool plugin URLs are excluded |
+| `claude.ai` `projects.json` | Extends the existing Claude importer: each project becomes an assistant (`prompt` ← `prompt_template`), and inline project `docs` import into a global `knowledge_base` bound to that assistant |
+| Claude Code and Codex sessions | Agent sessions under a source Agent (or the built-in Cherry Assistant), keeping tool calls and results as completed history |
+| Claude Code subagents (`~/.claude/agents/*.md`) | One assistant each in a source `group`: frontmatter `name` / `description`, body as prompt; tool and model fields listed as requirements |
+| Cursor and Trae Markdown exports | New assistant in a source `group` with one topic per source conversation |
+| Cursor and Trae conditional rules (description, glob, or manual mention) | Disabled global skills in `agent_global_skill` |
 
 ### Workflow to skill
 
@@ -97,14 +101,16 @@ Each step is a stacked implementation PR that links this Spec. Fixtures are synt
 - AC5 — A Dify `workflow`/`advanced-chat` DSL and a Coze workflow zip each install one disabled skill per workflow whose `SKILL.md` contains inputs, ordered steps, branches, outputs, and requirements, with no secret values (verification: unit)
 - AC6 — No importer reads an undocumented internal database, encrypted store, web page, cookie, or login session; every source file is chosen by the user and opened read-only (verification: unit)
 - AC7 — A QwenWork desktop session export imports as an Agent session, and an unknown export version fails without writing anything (verification: unit)
-- AC8 — WorkBuddy and QwenWork memory files and skills chosen by the user import into the new Agent and through `SkillService`, without overwriting existing memory or skills of the same name (verification: unit)
-- AC9 — Any parse or persistence failure leaves no partial assistant, Agent, topic, session, memory file, or skill (verification: unit)
+- AC8 — WorkBuddy and QwenWork memory files and skills chosen by the user append to the built-in Cherry Assistant's memory files and install into `agent_global_skill` via `SkillService`, without overwriting existing memory or skills of the same name (verification: unit)
+- AC9 — Any parse or persistence failure leaves no partial assistant, Agent, topic, session, prompt, MCP server, knowledge base, memory edit, or skill (verification: unit)
 - AC10 — All new UI strings exist in every locale and pass `i18n:check` (verification: docs gate)
 - AC11 — A Coze bot ID plus personal access token creates one new assistant from `GET /v1/bots/:bot_id`, lists its plugins, workflows, and knowledge bases as requirements, and never logs or persists the token (verification: unit)
-- AC12 — A claude.ai export imports `projects.json` as assistants and `memories.json` as memory, alongside the existing conversation import (verification: unit)
-- AC13 — Claude Code JSONL and Codex rollout `.jsonl` / `.jsonl.zst` sessions import as Agent sessions with tool calls as completed history, and `CLAUDE.md` / `AGENTS.md` and memory files import into the new Agent (verification: unit)
+- AC12 — A claude.ai export imports `projects.json` as assistants (with inline `docs` into a bound global `knowledge_base`) and `memories.json` as global/project memory, alongside the existing conversation import (verification: unit)
+- AC13 — Claude Code JSONL and Codex rollout `.jsonl` / `.jsonl.zst` sessions import as Agent sessions with tool calls as completed history, and `CLAUDE.md` / `AGENTS.md` and memory files import into global `prompt` and the built-in Cherry Assistant's memory files (verification: unit)
 - AC14 — Cursor “Export Transcript” and Trae Markdown exports import as one assistant with one topic per file, preserving user/assistant turns and code blocks (verification: unit)
-- AC15 — Always-apply Cursor and Trae rules become the assistant prompt and other rules become skills (verification: unit)
+- AC15 — Always-apply Cursor and Trae rules import as global `prompt` entries (`visibility = 'global'`) and conditional rules install as disabled global skills in `agent_global_skill` (verification: unit)
+- AC16 — External MCP server configs (Coze MCP references; Claude Code, Codex, Cursor, and Trae MCP config files) import into global `mcp_server` with `isActive = false` and `shouldConfig = true`, stripping all `env`/`headers` secrets and excluding single-tool plugin URLs (verification: unit)
+- AC17 — Global user memory imports append to the built-in Cherry Assistant's `USER.md` / `SOUL.md` / `memory/FACT.md` without overwriting existing content, and when enabled by the user also sync entries into the global MCP Memory graph (`config/memory.json`) (verification: unit)
 
 ## Risks
 

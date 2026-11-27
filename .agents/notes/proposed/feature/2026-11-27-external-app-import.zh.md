@@ -32,22 +32,26 @@ Status: proposed
 
 ### 入口与范围
 
-设置 → 数据 → 导入为每个来源提供一个入口。入口要求选择官方导出文件；本地来源则给出检测到的默认数据目录，并允许用选择器改选。导入器先展示预览（会话、消息、助手/智能体、记忆文件、技能、工作流、警告），用户确认前不写入任何数据。每次导入都新建 Cherry 对象，不向已有助手、智能体、会话、记忆或技能追加或覆盖内容。
+设置 → 数据 → 导入为每个来源提供一个入口。入口要求选择官方导出文件；本地来源则给出检测到的默认数据目录，并允许用选择器改选。导入器先展示预览（会话、消息、助手/智能体、全局提示词、记忆追加内容、技能、MCP 服务、知识库、工作流、警告），用户确认前不写入任何数据。导入绝不覆盖已有的助手、智能体、会话、提示词、MCP 服务、记忆或技能：新建对象按来源归组或在重名时加后缀，全局记忆只在用户预览差异后以追加方式写入。
 
-| 来源数据 | Cherry 目标 |
+Cherry 的全局数据层包含 6 类目标：`agent_global_skill`（全局技能）、`prompt`（`visibility = 'global'` 全局提示词）、`mcp_server`（全局 MCP 配置）、`assistant` / `agent`（含内置默认智能体 Cherry Assistant）、`knowledge_base`（全局知识库），以及两套记忆存储——按智能体隔离的记忆文件（`SOUL.md`、`USER.md`、`memory/FACT.md`、`memory/JOURNAL.jsonl`）和全局 MCP Memory 知识图谱（`config/memory.json`）。由于 Cherry 目前没有跨助手和智能体统一的记忆表，全局用户记忆会追加到内置 Cherry Assistant 的记忆文件，并支持可选同步到全局 MCP Memory 知识图谱，使普通助手也能检索。
+
+| 来源数据 | Cherry 全局目标 |
 |---|---|
-| 扣子 CSV 日志、豆包工作 JSON | 新建助手，每个源会话对应一个话题（渲染进程 `ImportService` + `ConversationImporter`） |
-| 扣子智能体配置（`GET /v1/bots/:bot_id`，已发布或草稿版本） | 新建助手：`prompt` ← `prompt_info.prompt`，`onboarding_info` 中的开场白和建议问题作为参考保留在提示词中，名称/描述/图标取自智能体；插件、工作流和知识库在预览中列为依赖 |
-| Dify `chat` / `agent-chat` / `completion` DSL | 新建助手：`prompt` ← `pre_prompt`，`settings` ← 支持的 `completion_params`，描述和 emoji 取自 `app`；开场白和建议问题作为参考保留在提示词中 |
+| 扣子 CSV 日志、豆包工作 JSON | 在来源分组（`group`）下新建助手，每个源会话对应一个话题（渲染进程 `ImportService` + `ConversationImporter`） |
+| 扣子智能体配置（`GET /v1/bots/:bot_id`，已发布或草稿版本） | 在来源分组下新建助手：`prompt` ← `prompt_info.prompt`，`onboarding_info` 中的开场白和建议问题作为参考保留在提示词中，名称/描述/图标取自智能体；模型按名称匹配已有 `user_model`（不导入 API Key）；插件、工作流和知识库在预览中列为依赖 |
+| Dify `chat` / `agent-chat` / `completion` DSL | 在来源分组下新建助手：`prompt` ← `pre_prompt`，`settings` ← 支持的 `completion_params`，描述和 emoji 取自 `app`；开场白和建议问题作为参考保留在提示词中 |
 | 千问办公导出的会话 | 每个导出的会话对应一个智能体会话（主进程 `AgentImportService` + 其 `ConversationImporter`）；导出中包含时，角色、工具调用和结果保留为已完成的历史 |
-| WorkBuddy 和千问办公记忆文件 | 写入新智能体的 `SOUL.md` / `USER.md` / 记忆，预览中显示源路径；`AGENTS.md` / `IDENTITY.md` 写入智能体指令 |
-| WorkBuddy 和千问办公 `SKILL.md` 目录 | 通过 `SkillService.installFromDirectory` 安装，沿用现有技能安全检查和重名处理 |
-| Dify `workflow` / `advanced-chat` DSL、扣子工作流压缩包 | 每个工作流生成一个技能（见下文） |
-| claude.ai `projects.json` 和 `memories.json` | 扩展现有 Claude 导入器：每个项目成为一个助手（`prompt` ← `prompt_template`，项目文档列出供重新导入知识库）；全局记忆和项目记忆写入对应助手的记忆 |
-| Claude Code 和 Codex 会话 | 与 WorkBuddy、千问办公相同，新建智能体，每个源会话对应一个智能体会话；`CLAUDE.md` / `AGENTS.md` 写入智能体指令，自动记忆和 Codex 记忆写入智能体记忆 |
-| Claude Code 子智能体 | 每个对应一个助手：frontmatter 的 `name` / `description`，正文作为提示词；工具和模型字段列为依赖 |
-| Cursor 和 Trae 的 Markdown 导出 | 新建助手，每个源会话对应一个话题 |
-| Cursor 和 Trae 规则 | 始终生效的规则写入新助手的提示词；按描述、文件匹配或手动提及生效的规则转为技能 |
+| 全局用户记忆（`claude.ai` `conversations_memory`、WorkBuddy / 千问办公 `USER.md` / `SOUL.md` / `MEMORY.md`、Claude Code 自动记忆、Codex `~/.codex/memories`） | 按类型追加（不覆盖）到内置 Cherry Assistant 的 `USER.md` / `SOUL.md` / `memory/FACT.md`，并支持可选同步到全局 MCP Memory 知识图谱（`config/memory.json`）；项目级记忆保留在对应的助手或智能体 |
+| 全局规则与可复用提示词（`~/.claude/CLAUDE.md`、`~/.codex/AGENTS.md`、Trae `~/.trae-cn/user_rules`、Cursor 始终生效规则） | 写入全局 `prompt`（`visibility = 'global'`）并标注来源，可选追加到内置 Cherry Assistant 指令 |
+| WorkBuddy、千问办公、Claude Code、Codex 和 Cursor 的 `SKILL.md` 目录 | 通过 `SkillService.installFromDirectory` / `systemSkillSources.ts` 安装到全局 `agent_global_skill`，默认禁用，重名加后缀 |
+| Dify `workflow` / `advanced-chat` DSL、扣子工作流压缩包 | 每个工作流在 `agent_global_skill` 中生成一个默认禁用的全局技能（见下文） |
+| 外部 MCP 配置（扣子 MCP 引用；Claude Code / Codex / Cursor / Trae 配置文件中的 MCP 项） | 导入到全局 `mcp_server`（`isActive = false`、`shouldConfig = true`），只保留传输协议、URL/命令和参数骨架；剔除所有 `env` 和 `headers` 密钥，排除单工具插件 URL |
+| `claude.ai` `projects.json` | 扩展现有 Claude 导入器：每个项目成为一个助手（`prompt` ← `prompt_template`），内联项目文档 `docs` 导入为全局 `knowledge_base` 并绑定到该助手 |
+| Claude Code 和 Codex 会话 | 导入为来源智能体（或内置 Cherry Assistant）下的智能体会话，工具调用和结果保留为已完成的历史 |
+| Claude Code 子智能体（`~/.claude/agents/*.md`） | 在来源分组下每个对应一个助手：frontmatter 的 `name` / `description`，正文作为提示词；工具和模型字段列为依赖 |
+| Cursor 和 Trae 的 Markdown 导出 | 在来源分组下新建助手，每个源会话对应一个话题 |
+| Cursor 和 Trae 的按需触发规则（按描述、文件匹配或手动提及） | 在 `agent_global_skill` 中生成默认禁用的全局技能 |
 
 ### 工作流转技能
 
@@ -97,14 +101,16 @@ Cherry 没有工作流引擎，因此工作流转为技能：由模型使用已�
 - AC5 — Dify `workflow`/`advanced-chat` DSL 和扣子工作流压缩包，每个工作流安装一个默认禁用的技能，其 `SKILL.md` 包含输入、有序步骤、分支、输出和依赖，且不含任何密钥值 (verification: unit)
 - AC6 — 没有任何导入器读取未公开的内部数据库、加密存储、网页、Cookie 或登录态；所有源文件都由用户选择并以只读方式打开 (verification: unit)
 - AC7 — 千问办公客户端导出的会话导入为智能体会话；导出版本未知时不写入任何数据 (verification: unit)
-- AC8 — 用户选择的 WorkBuddy 和千问办公记忆文件和技能导入到新智能体并经由 `SkillService` 安装，不覆盖已有的同名记忆或技能 (verification: unit)
-- AC9 — 任何解析或持久化失败都不留下部分创建的助手、智能体、话题、会话、记忆文件或技能 (verification: unit)
+- AC8 — 用户选择的 WorkBuddy 和千问办公记忆文件和技能分别追加到内置 Cherry Assistant 的记忆文件，并经由 `SkillService` 安装到 `agent_global_skill`，不覆盖已有的同名记忆或技能 (verification: unit)
+- AC9 — 任何解析或持久化失败都不留下部分创建的助手、智能体、话题、会话、提示词、MCP 服务、知识库、记忆修改或技能 (verification: unit)
 - AC10 — 所有新增界面文案在每种语言中都存在并通过 `i18n:check` (verification: docs gate)
 - AC11 — 输入扣子智能体 ID 和个人访问令牌后，根据 `GET /v1/bots/:bot_id` 创建一个新助手，将其插件、工作流和知识库列为依赖，且令牌不记录日志、不持久化 (verification: unit)
-- AC12 — claude.ai 导出中的 `projects.json` 导入为助手，`memories.json` 导入为记忆，与现有的对话导入一同完成 (verification: unit)
-- AC13 — Claude Code JSONL 和 Codex rollout `.jsonl` / `.jsonl.zst` 会话导入为智能体会话，工具调用作为已完成历史保留；`CLAUDE.md` / `AGENTS.md` 和记忆文件导入到新智能体 (verification: unit)
+- AC12 — claude.ai 导出中的 `projects.json` 导入为助手（内联 `docs` 导入为绑定的全局 `knowledge_base`），`memories.json` 导入为全局/项目记忆，与现有的对话导入一同完成 (verification: unit)
+- AC13 — Claude Code JSONL 和 Codex rollout `.jsonl` / `.jsonl.zst` 会话导入为智能体会话，工具调用作为已完成历史保留；`CLAUDE.md` / `AGENTS.md` 和记忆文件分别导入为全局 `prompt` 与内置 Cherry Assistant 的记忆文件 (verification: unit)
 - AC14 — Cursor“Export Transcript”导出和 Trae Markdown 导出导入为一个助手，每个文件对应一个话题，保留用户和助手的轮次及代码块 (verification: unit)
-- AC15 — Cursor 和 Trae 始终生效的规则写入助手提示词，其他规则转为技能 (verification: unit)
+- AC15 — Cursor 和 Trae 始终生效的规则导入为全局 `prompt`（`visibility = 'global'`），按需触发的规则作为默认禁用的全局技能安装到 `agent_global_skill` (verification: unit)
+- AC16 — 外部 MCP 配置（扣子 MCP 引用；Claude Code、Codex、Cursor 和 Trae 的 MCP 配置文件）导入到全局 `mcp_server`（`isActive = false`、`shouldConfig = true`），剔除所有 `env`/`headers` 密钥并排除单工具插件 URL (verification: unit)
+- AC17 — 全局用户记忆导入以追加方式写入内置 Cherry Assistant 的 `USER.md` / `SOUL.md` / `memory/FACT.md` 而不覆盖已有内容，并在用户勾选时同步写入全局 MCP Memory 知识图谱（`config/memory.json`） (verification: unit)
 
 ## 风险
 
