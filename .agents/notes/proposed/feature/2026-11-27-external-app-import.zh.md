@@ -44,10 +44,13 @@ Cherry 的全局数据层包含 6 类目标：`agent_global_skill`（全局技�
 | 千问办公导出的会话 | 每个导出的会话对应一个智能体会话（主进程 `AgentImportService` + 其 `ConversationImporter`）；导出中包含时，角色、工具调用和结果保留为已完成的历史 |
 | 全局用户记忆（`claude.ai` `conversations_memory`、WorkBuddy / 千问办公 `USER.md` / `SOUL.md` / `MEMORY.md`、Claude Code 自动记忆、Codex `~/.codex/memories`） | 按类型追加（不覆盖）到内置 Cherry Assistant 的 `USER.md` / `SOUL.md` / `memory/FACT.md`，并支持可选同步到全局 MCP Memory 知识图谱（`config/memory.json`）；项目级记忆保留在对应的助手或智能体 |
 | 全局规则与可复用提示词（`~/.claude/CLAUDE.md`、`~/.codex/AGENTS.md`、Trae `~/.trae-cn/user_rules`、Cursor 始终生效规则） | 写入全局 `prompt`（`visibility = 'global'`）并标注来源，可选追加到内置 Cherry Assistant 指令 |
+| 自定义斜杠命令（`~/.claude/commands/*.md`、`~/.codex/prompts/*.md`、`.cursor/commands/*.md`、`~/.gemini/commands/*.toml`、`~/.qwen/commands/*.md`、`~/.opencode/commands/*.md`） | 导入为全局 `prompt`（`visibility = 'global'`）或 `agent_global_skill` 中默认禁用的全局技能 |
 | WorkBuddy、千问办公、Claude Code、Codex 和 Cursor 的 `SKILL.md` 目录 | 通过 `SkillService.installFromDirectory` / `systemSkillSources.ts` 安装到全局 `agent_global_skill`，默认禁用，重名加后缀 |
 | Dify `workflow` / `advanced-chat` DSL、扣子工作流压缩包 | 每个工作流在 `agent_global_skill` 中生成一个默认禁用的全局技能（见下文） |
 | 外部 MCP 配置（扣子 MCP 引用；Claude Code / Codex / Cursor / Trae 配置文件中的 MCP 项） | 导入到全局 `mcp_server`（`isActive = false`、`shouldConfig = true`），只保留传输协议、URL/命令和参数骨架；剔除所有 `env` 和 `headers` 密钥，排除单工具插件 URL |
-| `claude.ai` `projects.json` | 扩展现有 Claude 导入器：每个项目成为一个助手（`prompt` ← `prompt_template`），内联项目文档 `docs` 导入为全局 `knowledge_base` 并绑定到该助手 |
+| 自定义模型端点配置（Codex `~/.codex/config.toml`、Claude Code `~/.claude/settings.json` 中的自定义 `base_url` 和模型名） | 导入为全局 `user_provider` / `user_model` 骨架（只保留端点地址和模型名，不导入 API Key） |
+| `claude.ai` `projects.json`、`artifacts/` 与 `claude_code_cloud/routines.json` | 扩展现有 Claude 导入器：每个项目成为一个助手（`prompt` ← `prompt_template`），内联 `docs` 导入为绑定的全局 `knowledge_base`，`artifacts/` 导入为 `artifact` / `note`，`routines.json` 导入为默认关闭的 `job_schedule`（`enabled = false`） |
+| ChatGPT 导出补全（分片 `conversations-000.json`…、`dalle/` 图片、`user.json` 自定义指令） | 扩展现有 ChatGPT 导入器以支持分片归档，生成的图片经托管文件存储导入为 `artifact`，自定义指令导入为全局 `prompt` 或 Cherry Assistant 的 `USER.md` |
 | Claude Code 和 Codex 会话 | 导入为来源智能体（或内置 Cherry Assistant）下的智能体会话，工具调用和结果保留为已完成的历史 |
 | Claude Code 子智能体（`~/.claude/agents/*.md`） | 在来源分组下每个对应一个助手：frontmatter 的 `name` / `description`，正文作为提示词；工具和模型字段列为依赖 |
 | Cursor 和 Trae 的 Markdown 导出 | 在来源分组下新建助手，每个源会话对应一个话题 |
@@ -111,6 +114,9 @@ Cherry 没有工作流引擎，因此工作流转为技能：由模型使用已�
 - AC15 — Cursor 和 Trae 始终生效的规则导入为全局 `prompt`（`visibility = 'global'`），按需触发的规则作为默认禁用的全局技能安装到 `agent_global_skill` (verification: unit)
 - AC16 — 外部 MCP 配置（扣子 MCP 引用；Claude Code、Codex、Cursor 和 Trae 的 MCP 配置文件）导入到全局 `mcp_server`（`isActive = false`、`shouldConfig = true`），剔除所有 `env`/`headers` 密钥并排除单工具插件 URL (verification: unit)
 - AC17 — 全局用户记忆导入以追加方式写入内置 Cherry Assistant 的 `USER.md` / `SOUL.md` / `memory/FACT.md` 而不覆盖已有内容，并在用户勾选时同步写入全局 MCP Memory 知识图谱（`config/memory.json`） (verification: unit)
+- AC18 — 自定义斜杠命令（`~/.claude/commands/*.md`、`~/.codex/prompts/*.md`、`.cursor/commands/*.md`、`~/.gemini/commands/*.toml`、`~/.qwen/commands/*.md`、`~/.opencode/commands/*.md`）导入为全局 `prompt` 或默认禁用的全局技能 (verification: unit)
+- AC19 — `claude.ai` 的 `artifacts/` 导入为 `artifact` / `note`，`routines.json` 导入为默认关闭的 `job_schedule`（`enabled = false`）；ChatGPT 导入支持分片 `conversations-*.json` 归档，将 `dalle/` 图片导入托管文件存储，并导入 `user.json` 中的自定义指令 (verification: unit)
+- AC20 — Codex 和 Claude Code 的自定义模型端点配置导入为 `user_provider` / `user_model` 骨架，只保留端点地址和模型名，绝不导入 API Key 或令牌 (verification: unit)
 
 ## 风险
 
