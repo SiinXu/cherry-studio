@@ -23,8 +23,6 @@ Status: proposed
 | 定时任务 | 在界面中创建；`job_schedule.enabled` 默认为 `true`。 | WorkBuddy 定时任务（需样本）。 |
 | ChatGPT 网页导出 | 单个 `conversations.json`。 | 第三方资料称大型导出会拆成 `conversations-000.json` 等多个文件，有时还嵌套 ZIP；OpenAI 没有文档说明。 |
 
-本 Spec 的早期草稿提议一次导入 42 个产品、把工作流编译成 `SKILL.md`、引入全局助手记忆，并用一次全有或全无的事务提交。它写于上述导入器之前，且与本地历史 Spec 冲突；本修订版取而代之。
-
 ## 提案
 
 ### 原则
@@ -133,14 +131,14 @@ independent: fix(chatgpt-import): accept split exports
 - 在 `agentSession/import/` 下新建 `WorkBuddyImporter`、`ClaudeCodeImporter`、`CodexImporter`：不采用。这些来源已在 `conversationImport/` 中实现；`agentSession/import/` 是 DeepSeek ZIP 通道。
 - 所有类别在一次同步事务中提交、失败全量回滚：不采用。它与本地历史 Spec 的逐会话提交冲突，而且 Skill 安装要复制文件，无法放进数据库事务。
 - 带独立预检和确认页的多步向导：不采用，沿用现有的单一主操作；只有记忆需要 diff 确认。
-- 把扣子、Dify、n8n、RAGFlow、FastGPT 工作流编译成 `SKILL.md`：移出本 Spec。转换有损（LLM 节点、分支、循环、私有插件和知识库都会退化成不等价的文字说明），用户仍要手动恢复依赖，编译器本身也是独立的大项目。
+- 把扣子、Dify、n8n、RAGFlow、FastGPT 工作流编译成 `SKILL.md`：不在本 Spec 范围内。转换有损（LLM 节点、分支、循环、私有插件和知识库都会退化成不等价的文字说明），用户仍要手动恢复依赖，编译器本身也是独立的大项目。
 - 用临时个人令牌通过 OpenAPI 读取扣子 Bot 配置：不采用。它需要联网并持有用户凭据，违背只读官方文件的边界。
 - 按扣子旧版停服日期（2026-11-30）排期：不采用。Cherry 在此之前无法发版；发公告提醒用户先导出 CSV 和 ZIP 即可，离线文件在停服后照样能导入。
-- 把模型端点导入 `user_provider` / `user_model`：移出。与 [#19010](https://github.com/CherryHQ/cherry-studio/issues/19010)（服务商配置和 CC Switch 迁移）重叠。
+- 把模型端点导入 `user_provider` / `user_model`：不在范围内，与 [#19010](https://github.com/CherryHQ/cherry-studio/issues/19010)（服务商配置和 CC Switch 迁移）重叠。
 - 全局助手记忆，或同步到 `memory.json` 的第二条记忆轨道：不采用。Cherry 按智能体存放记忆，知识图谱的语义也与 Markdown 记忆不同。
 - 把规则写进智能体的系统指令：不作为默认（待决问题 3），因为这会在用户未要求时修改智能体配置。
 - 新增 `installSource = 'imported'`：推迟（待决问题 2），需要迁移 CHECK 约束。
-- 把 42 个产品的调研当作交付范围，或按用户数排期：不采用。大多数路径来自公开文档、没有样本（`doubao --export`、千问办公、Trae、Kimi 等仍未验证），DAU、MAU、WAU 和 GitHub star 也不可比。范围只列有真实样本、写入路径明确的来源。
+- 一次覆盖调研过的全部 42 个产品，或按用户数排期：不采用。大多数路径来自公开文档、没有样本（`doubao --export`、千问办公、Trae、Kimi 等仍未验证），DAU、MAU、WAU 和 GitHub star 也不可比。范围只列有真实样本、写入路径明确的来源。
 - 读取登录会话、Cookie、未公开的内部数据库（WorkBuddy 会话存储、千问办公 SQLite、Cursor `state.vscdb`），或解密 Trae 的 SQLCipher 数据库：不采用，存在凭据、服务条款、法律和稳定性风险。
 
 ## 验收标准

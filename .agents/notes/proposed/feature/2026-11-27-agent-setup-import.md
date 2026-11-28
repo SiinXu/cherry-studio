@@ -23,8 +23,6 @@ Agent setup is not. Each category already has a Cherry owner, but no path from a
 | Scheduled tasks | Creating tasks in the UI; `job_schedule.enabled` defaults to `true`. | WorkBuddy tasks (needs a sample). |
 | ChatGPT web export | Single `conversations.json`. | Third-party sources report that large exports split into `conversations-000.json` … and sometimes nested ZIPs; OpenAI does not document this. |
 
-An earlier draft of this Spec proposed importing 42 products at once, compiling workflows into `SKILL.md`, a global assistant memory, and one all-or-nothing transaction. It predated the importers above and conflicted with the local history Spec; this revision replaces it.
-
 ## Proposal
 
 ### Principles
@@ -133,14 +131,14 @@ Redacted samples are collected before each parser; the repository keeps only str
 - New `WorkBuddyImporter`, `ClaudeCodeImporter`, and `CodexImporter` under `agentSession/import/`: rejected. These sources already live in `conversationImport/`; `agentSession/import/` is the DeepSeek ZIP channel.
 - One synchronous transaction with full rollback across all categories: rejected. It conflicts with the local history Spec's per-conversation commits, and Skill installation copies files, which cannot join a database transaction.
 - A multi-step wizard with separate pre-check and confirmation pages: rejected in favor of the existing single primary action; only memory needs a diff confirmation.
-- Compiling Coze, Dify, n8n, RAGFlow, or FastGPT workflows into `SKILL.md`: moved out of this Spec. The conversion is lossy (LLM nodes, branches, loops, private plugins, and knowledge bases become prose without equivalence), users must still restore dependencies, and the compiler is a project of its own.
+- Compiling Coze, Dify, n8n, RAGFlow, or FastGPT workflows into `SKILL.md`: not in scope. The conversion is lossy (LLM nodes, branches, loops, private plugins, and knowledge bases become prose without equivalence), users must still restore dependencies, and the compiler is a project of its own.
 - Reading Coze Bot configuration through OpenAPI with a temporary personal token: rejected. It needs network access and the user's credential, against the official-files-only boundary.
 - Scheduling around the Coze legacy shutdown (2026-11-30): rejected. Cherry cannot ship before then; a user notice to export CSV and ZIP first is enough, because offline files stay importable after the shutdown.
-- Importing model endpoints into `user_provider` / `user_model`: moved out. It overlaps with [#19010](https://github.com/CherryHQ/cherry-studio/issues/19010) (provider configuration and CC Switch migration).
+- Importing model endpoints into `user_provider` / `user_model`: not in scope; it overlaps with [#19010](https://github.com/CherryHQ/cherry-studio/issues/19010) (provider configuration and CC Switch migration).
 - A global assistant memory, or a second memory track syncing into `memory.json`: rejected. Cherry stores memory per Agent, and the knowledge graph has different semantics from Markdown memory.
 - Writing rules into an Agent's system instructions: not the default (open question 3); it changes Agent configuration without the user asking.
 - A new `installSource = 'imported'`: deferred (open question 2); it requires a CHECK-constraint migration.
-- Treating the 42-product survey as delivery scope, or ordering phases by user counts: rejected. Most paths come from public documentation without samples (`doubao --export`, QwenWork, Trae, Kimi, and others stay unverified), and DAU, MAU, WAU, and GitHub stars are not comparable. Scope lists only sources with real samples and a clear write path.
+- Covering all 42 surveyed products at once, or ordering phases by user counts: rejected. Most paths come from public documentation without samples (`doubao --export`, QwenWork, Trae, Kimi, and others stay unverified), and DAU, MAU, WAU, and GitHub stars are not comparable. Scope lists only sources with real samples and a clear write path.
 - Reading login sessions, cookies, undocumented internal databases (WorkBuddy session stores, QwenWork SQLite, Cursor `state.vscdb`), or decrypting Trae's SQLCipher database: rejected for credential, terms-of-service, legal, and stability risk.
 
 ## Acceptance criteria
