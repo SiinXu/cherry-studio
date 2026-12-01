@@ -91,7 +91,7 @@ Status: proposed
 
 ### 后续来源（第 3 期，按样本到位顺序）
 
-Dify `chat` / `agent-chat` DSL（只导提示词和模型名）、扣子会话日志 CSV、Gemini Takeout、Chatbox 或 LobeChat 导出。每个来源一层。人格类数据（Bots、Projects、Gems、Dify 应用）等待问题 1 定论。
+Dify `chat` / `agent-chat` DSL（只导提示词和模型名）、扣子会话日志 CSV、Gemini Takeout、Chatbox 或 LobeChat 导出。每个来源一层。扣子的官方导出有限：消息日志可在发布管理中导出为 CSV（每次最多 5,000 条）；工作流 ZIP 导出需要付费的个人套餐；知识库不支持导出，用户需要重新收集原始文件。人格类数据（Bots、Projects、Gems、Dify 应用）等待问题 1 定论。
 
 ### PR 栈
 
@@ -133,13 +133,13 @@ independent: fix(chatgpt-import): accept split exports
 - 带独立预检和确认页的多步向导：不采用，沿用现有的单一主操作；只有记忆需要 diff 确认。
 - 把扣子、Dify、n8n、RAGFlow、FastGPT 工作流编译成 `SKILL.md`：不在本 Spec 范围内。转换有损（LLM 节点、分支、循环、私有插件和知识库都会退化成不等价的文字说明），用户仍要手动恢复依赖，编译器本身也是独立的大项目。
 - 用临时个人令牌通过 OpenAPI 读取扣子 Bot 配置：不采用。它需要联网并持有用户凭据，违背只读官方文件的边界。
-- 按扣子旧版停服日期（2026-11-30）排期：不采用。Cherry 在此之前无法发版；发公告提醒用户先导出 CSV 和 ZIP 即可，离线文件在停服后照样能导入。
+- 按扣子套餐调整排期：不采用。官方公告是 2026-11-30 起企业版停止新售、2026-12-31 火山引擎旧版套餐清退；个人版照常销售，企业版资产保留。导出的文件无论何时导出都能导入。
 - 把模型端点导入 `user_provider` / `user_model`：不在范围内，与 [#19010](https://github.com/CherryHQ/cherry-studio/issues/19010)（服务商配置和 CC Switch 迁移）重叠。
 - 全局助手记忆，或同步到 `memory.json` 的第二条记忆轨道：不采用。Cherry 按智能体存放记忆，知识图谱的语义也与 Markdown 记忆不同。
 - 把规则写进智能体的系统指令：不作为默认（待决问题 3），因为这会在用户未要求时修改智能体配置。
 - 新增 `installSource = 'imported'`：推迟（待决问题 2），需要迁移 CHECK 约束。
 - 一次覆盖调研过的全部 42 个产品，或按用户数排期：不采用。大多数路径来自公开文档、没有样本（`doubao --export`、千问办公、Trae、Kimi 等仍未验证），DAU、MAU、WAU 和 GitHub star 也不可比。范围只列有真实样本、写入路径明确的来源。
-- 读取登录会话、Cookie、未公开的内部数据库（WorkBuddy 会话存储、千问办公 SQLite、Cursor `state.vscdb`），或解密 Trae 的 SQLCipher 数据库：不采用，存在凭据、服务条款、法律和稳定性风险。
+- 借用浏览器登录态调用未公开的网页接口（扣子迁 FastGPT 的工具就是这样做的）、读取登录会话、Cookie、未公开的内部数据库（WorkBuddy 会话存储、千问办公 SQLite、Cursor `state.vscdb`），或解密 Trae 的 SQLCipher 数据库：不采用，存在凭据、服务条款、法律和稳定性风险。
 
 ## 验收标准
 

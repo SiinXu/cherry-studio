@@ -91,7 +91,7 @@ This does not depend on the rest of the Spec. A real large ChatGPT export must f
 
 ### Later sources (phase 3, in order of sample availability)
 
-Dify `chat` / `agent-chat` DSL (prompt and model name only), Coze conversation-log CSV, Gemini Takeout, and Chatbox or LobeChat exports. Each source is one layer. Persona data (Bots, Projects, Gems, Dify apps) waits for open question 1.
+Dify `chat` / `agent-chat` DSL (prompt and model name only), Coze conversation-log CSV, Gemini Takeout, and Chatbox or LobeChat exports. Each source is one layer. Coze's official exports are limited: message logs export as CSV from publish management (at most 5,000 messages per export); workflow ZIP export requires a paid personal plan; knowledge bases cannot be exported, so users re-collect the original files. Persona data (Bots, Projects, Gems, Dify apps) waits for open question 1.
 
 ### Stack
 
@@ -133,13 +133,13 @@ Redacted samples are collected before each parser; the repository keeps only str
 - A multi-step wizard with separate pre-check and confirmation pages: rejected in favor of the existing single primary action; only memory needs a diff confirmation.
 - Compiling Coze, Dify, n8n, RAGFlow, or FastGPT workflows into `SKILL.md`: not in scope. The conversion is lossy (LLM nodes, branches, loops, private plugins, and knowledge bases become prose without equivalence), users must still restore dependencies, and the compiler is a project of its own.
 - Reading Coze Bot configuration through OpenAPI with a temporary personal token: rejected. It needs network access and the user's credential, against the official-files-only boundary.
-- Scheduling around the Coze legacy shutdown (2026-11-30): rejected. Cherry cannot ship before then; a user notice to export CSV and ZIP first is enough, because offline files stay importable after the shutdown.
+- Scheduling around Coze plan changes: rejected. The official notices stop new enterprise sales on 2026-11-30 and retire legacy Volcano Engine plans on 2026-12-31; the personal plan stays on sale and enterprise assets are kept. Exported files stay importable whenever they are made.
 - Importing model endpoints into `user_provider` / `user_model`: not in scope; it overlaps with [#19010](https://github.com/CherryHQ/cherry-studio/issues/19010) (provider configuration and CC Switch migration).
 - A global assistant memory, or a second memory track syncing into `memory.json`: rejected. Cherry stores memory per Agent, and the knowledge graph has different semantics from Markdown memory.
 - Writing rules into an Agent's system instructions: not the default (open question 3); it changes Agent configuration without the user asking.
 - A new `installSource = 'imported'`: deferred (open question 2); it requires a CHECK-constraint migration.
 - Covering all 42 surveyed products at once, or ordering phases by user counts: rejected. Most paths come from public documentation without samples (`doubao --export`, QwenWork, Trae, Kimi, and others stay unverified), and DAU, MAU, WAU, and GitHub stars are not comparable. Scope lists only sources with real samples and a clear write path.
-- Reading login sessions, cookies, undocumented internal databases (WorkBuddy session stores, QwenWork SQLite, Cursor `state.vscdb`), or decrypting Trae's SQLCipher database: rejected for credential, terms-of-service, legal, and stability risk.
+- Calling undocumented web APIs with the browser login (as Coze-to-FastGPT migration tools do), reading login sessions, cookies, undocumented internal databases (WorkBuddy session stores, QwenWork SQLite, Cursor `state.vscdb`), or decrypting Trae's SQLCipher database: rejected for credential, terms-of-service, legal, and stability risk.
 
 ## Acceptance criteria
 
