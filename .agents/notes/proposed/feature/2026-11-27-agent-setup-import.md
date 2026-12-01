@@ -113,6 +113,7 @@ independent: fix(chatgpt-import): accept split exports
 3. Rules target: the global prompt library (no Agent change) or a chosen Agent's system instructions (immediate effect)? Suggested: the prompt library.
 4. Entry point: a "migrate from X" aggregate page, or "import from app" inside each category's existing entry? Suggested: per-category first, the aggregate page last.
 5. Should ChatGPT and Claude web exports move to the Agent import channel, as the DeepSeek note anticipates? Decided separately from this Spec.
+6. Should a separate login-session channel be opened for cloud products (Coze, Doubao, QwenWork) whose data has no official export? The idea: the user authorizes a session once — either by signing in inside a Cherry-hosted window, or by reusing the browser session already present on the machine — and the main process reads only that user's own workspace assets (workflow canvas, Bot configuration, knowledge-base files) over the product's web APIs. It would reach data the official exports cannot (free-plan workflows, knowledge bases, Coze 3.0 conversations and memory). It also breaks this Spec's official-files-only boundary, depends on undocumented endpoints that change without notice, and may conflict with the products' terms of service. Suggested: keep it out of phase 1 to 3, and if accepted, build it as its own opt-in layer with its own Spec, never enabled by default.
 
 ### Sample collection
 
@@ -139,7 +140,7 @@ Redacted samples are collected before each parser; the repository keeps only str
 - Writing rules into an Agent's system instructions: not the default (open question 3); it changes Agent configuration without the user asking.
 - A new `installSource = 'imported'`: deferred (open question 2); it requires a CHECK-constraint migration.
 - Covering all 42 surveyed products at once, or ordering phases by user counts: rejected. Most paths come from public documentation without samples (`doubao --export`, QwenWork, Trae, Kimi, and others stay unverified), and DAU, MAU, WAU, and GitHub stars are not comparable. Scope lists only sources with real samples and a clear write path.
-- Calling undocumented web APIs with the browser login (as Coze-to-FastGPT migration tools do), reading login sessions, cookies, undocumented internal databases (WorkBuddy session stores, QwenWork SQLite, Cursor `state.vscdb`), or decrypting Trae's SQLCipher database: rejected for credential, terms-of-service, legal, and stability risk.
+- Reading another application's undocumented internal databases (WorkBuddy session stores, QwenWork SQLite, Cursor `state.vscdb`) or decrypting Trae's SQLCipher database: rejected for credential, legal, and stability risk. Calling cloud products' undocumented web APIs with an authorized login session, as Coze-to-FastGPT migration tools do, is not part of this Spec either, but it is recorded as open question 6 rather than rejected, because it is the only route to assets those products do not export.
 
 ## Acceptance criteria
 
